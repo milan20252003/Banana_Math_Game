@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banana Brain</title>
+<!-- AI DISCLOSURE: first draft generated with Claude (Anthropic), reviewed/modified by me. -->
+<style>
+  :root{--bg:#14161f;--card:#1e2130;--line:#2e3248;--text:#f4f5fa;--mute:#9aa0b8;--banana:#ffd23f;--ok:#3ddc97;--bad:#ff5d6c;--accent:#ffd23f}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Segoe UI",system-ui,sans-serif;color:var(--text);
+    background:radial-gradient(circle at 20% 0%,#2a2540 0,var(--bg) 55%);display:flex;justify-content:center;padding:1.5rem 1rem}
+  .wrap{width:100%;max-width:520px}
+  h1{margin:0 0 1rem;font-size:1.8rem;letter-spacing:-.5px;text-align:center}
+  h1 span{color:var(--banana)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:1.2rem;margin-bottom:1rem;box-shadow:0 10px 30px #0005}
+  .hidden{display:none!important}
+  input{width:100%;padding:.8rem 1rem;margin:.35rem 0;border-radius:10px;border:1px solid var(--line);background:#12141d;color:var(--text);font-size:1rem}
+  input:focus{outline:2px solid var(--banana)}
+  .tabs{display:flex;gap:.5rem;margin-bottom:.8rem}
+  .tab,.lvl{flex:1;padding:.65rem;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--mute);cursor:pointer;font-weight:600;font-size:.95rem;transition:.15s}
+  .tab.active,.lvl.active{background:var(--accent);color:#1a1a1a;border-color:var(--accent)}
+  .lvl small{display:block;font-weight:400;opacity:.8;font-size:.72rem}
+  .primary{width:100%;margin-top:.6rem;padding:.85rem;border:0;border-radius:10px;background:var(--banana);color:#1a1a1a;font-weight:700;font-size:1rem;cursor:pointer}
+  .primary:hover{filter:brightness(1.08)}
+  .err{color:var(--bad);min-height:1.2rem;font-size:.9rem;margin:.4rem 0 0}
+  .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:.9rem}
+  .pill{background:#12141d;border:1px solid var(--line);border-radius:999px;padding:.35rem .8rem;font-size:.85rem;color:var(--mute)}
+  .pill b{color:var(--text)}
+  .link{background:none;border:0;color:var(--mute);cursor:pointer;text-decoration:underline}
+  .stage{display:flex;gap:1rem;align-items:center}
+  .ring{position:relative;width:84px;height:84px;flex:none}
+  .ring svg{transform:rotate(-90deg)}
+  .ring circle{fill:none;stroke-width:8}
+  .ring .bg{stroke:var(--line)}
+  .ring .fg{stroke:var(--ok);stroke-linecap:round;transition:stroke .3s}
+  .ring .num{position:absolute;inset:0;display:grid;place-items:center;font-size:1.4rem;font-weight:700}
+  .puzzle{flex:1;background:#fff;border-radius:12px;padding:.4rem;min-height:90px;display:grid;place-items:center}
+  .puzzle img{max-width:100%;border-radius:8px}
+  .pad{display:grid;grid-template-columns:repeat(5,1fr);gap:.5rem;margin-top:1rem}
+  .pad button{padding:.9rem 0;font-size:1.3rem;font-weight:700;border-radius:12px;border:1px solid var(--line);background:#12141d;color:var(--text);cursor:pointer;transition:.1s}
+  .pad button:hover{background:var(--banana);color:#1a1a1a;transform:translateY(-2px)}
+  .pad button:disabled{opacity:.4;cursor:not-allowed;transform:none;background:#12141d;color:var(--text)}
+  .toast{text-align:center;min-height:1.6rem;margin-top:.8rem;font-weight:700}
+  .toast.ok{color:var(--ok)} .toast.bad{color:var(--bad)}
+  .stats{display:flex;gap:.5rem;margin-top:.6rem}
+  .stats .pill{flex:1;text-align:center}
+  ol{list-style:none;padding:0;margin:.4rem 0 0}
+  li{display:flex;justify-content:space-between;padding:.5rem .2rem;border-bottom:1px solid var(--line)}
+  li:last-child{border:0}
+  .shake{animation:shake .35s} @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  .pop{animation:pop .3s} @keyframes pop{50%{transform:scale(1.15)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🍌 Banana <span>Brain</span></h1>
+
+  <!-- AUTH VIEW -->
+  <section id="auth" class="card">
+    <div class="tabs">
+      <button class="tab active" id="tabLogin">Login</button>
+      <button class="tab" id="tabReg">Register</button>
+    </div>
+    <input id="user" placeholder="Username" autocomplete="username">
+    <input id="pass" type="password" placeholder="Password (min 6 characters)" autocomplete="current-password">
+    <p class="err" id="authErr"></p>
+    <button class="primary" id="authBtn">Login</button>
+  </section>
+
+  <!-- GAME VIEW -->
+  <section id="game" class="hidden">
+    <div class="card">
+      <div class="top">
+        <span class="pill">👤 <b id="who"></b></span>
+        <span class="pill">⭐ <b id="score">0</b></span>
+        <button class="link" id="logoutBtn">Logout</button>
+      </div>
+      <div class="tabs" id="levels">
+        <button class="lvl active" data-level="easy">Easy<small>15s · +1 pt</small></button>
+        <button class="lvl" data-level="medium">Medium<small>30s · +2 pts</small></button>
+        <button class="lvl" data-level="high">High<small>45s · +3 pts</small></button>
+      </div>
+      <div class="stage">
+        <div class="ring">
+          <svg width="84" height="84" viewBox="0 0 84 84">
+            <circle class="bg" cx="42" cy="42" r="36"/>
+            <circle class="fg" id="ringFg" cx="42" cy="42" r="36" stroke-dasharray="226.2" stroke-dashoffset="0"/>
+          </svg>
+          <div class="num" id="timer">--</div>
+        </div>
+        <div class="puzzle"><img id="puzzle" alt="Find the missing digit"></div>
+      </div>
+      <div class="pad" id="digits"></div>
+      <div class="toast" id="msg">Pick a difficulty and find the missing digit!</div>
+      <div class="stats">
+        <span class="pill">🔥 Streak <b id="streak">0</b></span>
+        <span class="pill">✅ <b id="right">0</b> · ❌ <b id="wrong">0</b></span>
+      </div>
+    </div>
+    <div class="card"><b>🏆 Leaderboard</b><ol id="board"></ol></div>
+  </section>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const CIRC = 226.2;
+let mode = 'login', level = 'easy', timerId = null, deadline = 0, total = 15, active = false;
+let streak = 0, right = 0, wrong = 0;
+
+// Wrapper for calls to OUR backend (session cookie is sent automatically)
+async function api(url, data) {
+  const r = await fetch(url, data ? { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data) } : {});
+  return { ok: r.ok, body: await r.json() };
+}
+
+/* ================= EVENTS ================= */
+// 1. UI click events
+$('tabLogin').addEventListener('click', () => setMode('login'));
+$('tabReg').addEventListener('click', () => setMode('register'));
+$('authBtn').addEventListener('click', authenticate);
+$('pass').addEventListener('keydown', e => { if (e.key === 'Enter') authenticate(); });
+$('logoutBtn').addEventListener('click', async () => { await api('/api/logout', {}); location.reload(); });
+$('levels').addEventListener('click', e => {           // event delegation: one listener for 3 buttons
+  const b = e.target.closest('.lvl'); if (!b) return;
+  level = b.dataset.level;
+  document.querySelectorAll('.lvl').forEach(x => x.classList.toggle('active', x === b));
+  streak = 0; document.dispatchEvent(new CustomEvent('statsChanged'));
+  newQuestion();
+});
+for (let i = 0; i <= 9; i++) {
+  const b = document.createElement('button');
+  b.textContent = i;
+  b.addEventListener('click', () => submitAnswer(i));
+  $('digits').appendChild(b);
+}
+// 2. Keyboard event
+document.addEventListener('keydown', e => {
+  if (active && /^[0-9]$/.test(e.key)) submitAnswer(Number(e.key));
+});
+// 3. Custom events: game logic announces changes, UI listens (decoupling)
+document.addEventListener('scoreChanged', e => { $('score').textContent = e.detail; loadBoard(); });
+document.addEventListener('statsChanged', () => {
+  $('streak').textContent = streak; $('right').textContent = right; $('wrong').textContent = wrong;
+});
+// 4. Timer events (setInterval tick drives the countdown ring)
+function startTimer(seconds) {
+  clearInterval(timerId);
+  total = seconds; deadline = Date.now() + seconds * 1000;
+  timerId = setInterval(() => {
+    const left = Math.max(0, (deadline - Date.now()) / 1000);
+    $('timer').textContent = Math.ceil(left);
+    $('ringFg').style.strokeDashoffset = CIRC * (1 - left / total);
+    $('ringFg').style.stroke = left / total > .5 ? 'var(--ok)' : left / total > .2 ? 'var(--banana)' : 'var(--bad)';
+    if (left <= 0) { clearInterval(timerId); submitAnswer(-1); }   // timeout event
+  }, 100);
+}
+
+/* ================= AUTH ================= */
+function setMode(m) {
+  mode = m;
+  $('tabLogin').classList.toggle('active', m === 'login');
+  $('tabReg').classList.toggle('active', m === 'register');
+  $('authBtn').textContent = m === 'login' ? 'Login' : 'Create account';
+  $('authErr').textContent = '';
+}
+async function authenticate() {
+  const { ok, body } = await api(mode === 'login' ? '/api/login' : '/api/register',
+    { username: $('user').value.trim(), password: $('pass').value });
+  if (!ok) { $('authErr').textContent = body.error; return; }
+  showGame(body);
+}
+function showGame(u) {
+  $('auth').classList.add('hidden'); $('game').classList.remove('hidden');
+  $('who').textContent = u.user;
+  document.dispatchEvent(new CustomEvent('scoreChanged', { detail: u.score }));
+  newQuestion();
+}
+
+/* ================= GAME ================= */
+function setPad(enabled) { active = enabled; document.querySelectorAll('.pad button').forEach(b => b.disabled = !enabled); }
+function toast(text, cls) { const t = $('msg'); t.textContent = text; t.className = 'toast ' + (cls || ''); }
+
+async function newQuestion() {
+  clearInterval(timerId); setPad(false); toast('Loading puzzle…');
+  const { ok, body } = await api('/api/question?level=' + level);   // calls Banana API via our server
+  if (!ok) { toast(body.error, 'bad'); return; }
+  $('puzzle').src = body.image;
+  $('puzzle').onload = () => { toast('Which digit is missing?'); setPad(true); startTimer(body.seconds); };
+}
+async function submitAnswer(n) {
+  if (!active) return;
+  setPad(false); clearInterval(timerId);
+  const { body } = await api('/api/answer', { answer: n });
+  if (body.error) return;
+  if (body.correct) {
+    streak++; right++;
+    toast(`✅ Correct! +${body.points} point${body.points > 1 ? 's' : ''}`, 'ok');
+    $('score').classList.add('pop'); setTimeout(() => $('score').classList.remove('pop'), 300);
+  } else {
+    streak = 0; wrong++;
+    toast(n === -1 ? `⏰ Time's up! It was ${body.solution}` : `❌ Wrong, it was ${body.solution}`, 'bad');
+    $('game').classList.add('shake'); setTimeout(() => $('game').classList.remove('shake'), 350);
+  }
+  document.dispatchEvent(new CustomEvent('scoreChanged', { detail: body.score }));
+  document.dispatchEvent(new CustomEvent('statsChanged'));
+  setTimeout(newQuestion, 1500);
+}
+async function loadBoard() {
+  const { body } = await api('/api/leaderboard');
+  const medals = ['🥇', '🥈', '🥉', '4.', '5.'];
+  $('board').innerHTML = body.map((r, i) => `<li><span>${medals[i]} ${r.user.replace(/</g, '&lt;')}</span><b>${r.score}</b></li>`).join('');
+}
+// Restore session if the cookie is still valid
+api('/api/me').then(({ ok, body }) => { if (ok) showGame(body); });
+</script>
+</body>
+</html>
